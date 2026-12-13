@@ -18,6 +18,7 @@ class DataBundle:
     y_test: np.ndarray
     feature_names: List[str]
     target_col: str
+    scaler: StandardScaler
 
 
 def _normalize(s: str) -> str:
@@ -136,5 +137,5 @@ def load_and_prepare(
     return DataBundle(
         X_train=X_train, X_val=X_val, X_test=X_test,
         y_train=y_train.astype(np.int64), y_val=y_val.astype(np.int64), y_test=y_test.astype(np.int64),
-        feature_names=feature_names, target_col=target_col
+        feature_names=feature_names, target_col=target_col, scaler=scaler
     )

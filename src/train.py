@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import joblib
 import numpy as np
 import torch
 import torch.nn as nn
@@ -69,6 +70,10 @@ def main() -> None:
         print(f"Epoch {epoch:02d}/{epochs} | train loss {tr_loss:.4f} | val loss {v_loss:.4f}")
 
     torch.save({"state_dict": model.state_dict(), "n_features": n_features}, out_dir / "model.pt")
+    joblib.dump(
+        {"scaler": data.scaler, "feature_names": data.feature_names},
+        out_dir / "preprocess.joblib",
+    )
 
     plt.figure()
     plt.plot(train_losses, label="train")
@@ -85,10 +90,9 @@ def main() -> None:
         json.dump({"train_loss": train_losses, "val_loss": val_losses}, f, indent=2)
 
     print("Saved:", out_dir / "model.pt")
+    print("Saved:", out_dir / "preprocess.joblib")
     print("Saved:", out_dir / "loss_curve.png")
 
 
 if __name__ == "__main__":
     main()
-
-
