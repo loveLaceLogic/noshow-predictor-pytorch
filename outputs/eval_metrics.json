@@ -1,0 +1,23 @@
+{
+  "roc_auc": 0.699,
+  "cutoffs": {
+    "0.2": {
+      "precision": 0.291,
+      "recall": 0.768,
+      "f1": 0.422,
+      "flagged": 0.533
+    },
+    "0.3": {
+      "precision": 0.341,
+      "recall": 0.441,
+      "f1": 0.385,
+      "flagged": 0.261
+    },
+    "0.5": {
+      "precision": 0.714,
+      "recall": 0.001,
+      "f1": 0.003,
+      "flagged": 0.0
+    }
+  }
+}

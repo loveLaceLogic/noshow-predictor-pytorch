@@ -1,206 +1,61 @@
-![Python](https://img.shields.io/badge/Python-3.11-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-ML-red)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-green)
-![Healthcare](https://img.shields.io/badge/Healthcare-Analytics-purple)
-![Conda](https://img.shields.io/badge/Conda-Environment-success)
+# No-Show Predictor (PyTorch)
 
-# 🏥 No-Show Predictor (PyTorch)
+Estimates the risk that a patient will miss a medical appointment, using a PyTorch neural network served through a FastAPI API and a web form.
 
-Predicting patient appointment no-shows using a real healthcare dataset and a PyTorch neural network, with evaluation focused on operational usefulness rather than raw accuracy.
----
+> Student project trained on 2016 appointment data from Brazil. Not for real scheduling decisions.
 
-## ⭐ Project Highlights
+![Web form](screenshots/web-form.png)
 
-* 🏥 Trained on **110,527** real healthcare appointments
-* 🧠 Built a **PyTorch neural network (MLP)** for binary classification
-* ⚡ Developed a **FastAPI REST API** for serving predictions
-* 🌐 Created a lightweight **HTML frontend** for interactive predictions
-* 📊 Evaluated performance using **Precision, Recall, and F1-score**
-* 🍎 Optimized training with **Apple Silicon (MPS)** acceleration
-* 📦 Supports both **Conda** and **pip** environments
-* 🔄 Configured a **Jenkins CI pipeline** for automated builds
+## How it works
 
----
+1. `src/dataset.py` prepares 110,527 appointments as 94 numeric features.
+2. `src/train.py` trains a small neural network and saves the model, scaler and column list.
+3. `api/main.py` prepares each new patient the same way and returns a risk score from 0 to 1.
+4. `web/index.html` sends the form to the API and shows the result.
 
-## 🔍 Problem Statement
+## Data
 
-Missed appointments disrupt clinical workflows, waste staff time, and increase healthcare costs.
+The data is the Kaggle "Medical Appointment No Shows" dataset. About 20% of appointments are no-shows. It is split 70% training, 15% validation and 15% test.
 
-This project explores whether patient demographic and scheduling information can be used to predict appointment no-shows before a scheduled visit, helping healthcare organizations better allocate resources and improve operational efficiency.
+## Results (test set)
 
----
+ROC AUC: **0.70** (0.5 is random guessing, 1.0 is perfect).
 
-## 📊 Dataset
+| Cutoff | Precision | Recall | F1 | Appointments flagged |
+|--------|-----------|--------|----|----------------------|
+| 0.2 | 0.29 | 0.77 | 0.42 | 53% |
+| 0.3 | 0.34 | 0.44 | 0.39 | 26% |
+| 0.5 | 0.71 | 0.001 | 0.003 | under 0.1% |
 
-* **110,527** healthcare appointments
-* **14 predictive features**, including:
+**What I learned:** accuracy is misleading here. At the usual 0.5 cutoff the model is about 80% accurate but misses almost every no-show. A cutoff of 0.2 had the best F1 on the validation set and catches 77% of no-shows, but most flagged patients still attend. The right cutoff depends on the cost of a reminder compared with the cost of a missed appointment.
 
-  * Age
-  * Gender
-  * Diabetes
-  * Hypertension
-  * Alcoholism
-  * Handicap
-  * SMS reminders
-  * Scheduling and appointment dates
+## Run it
 
-**Target Variable**
-
-* Binary classification:
-
-  * Show
-  * No-show
-
-> The dataset is naturally imbalanced (~80% show vs ~20% no-show), making Precision, Recall, and F1-score more meaningful than overall accuracy.
-
----
-
-## 🧠 Model
-
-* Feedforward Neural Network (MLP)
-* Implemented using **PyTorch**
-* Binary classification with **BCEWithLogitsLoss**
-* Trained using **Apple Metal Performance Shaders (MPS)** on macOS
-
----
-
-## 📈 Evaluation Strategy
-
-Because appointment no-shows are relatively uncommon, overall accuracy alone provides limited insight into model performance.
-
-The project emphasizes:
-
-* Precision
-* Recall
-* F1-score
-
-Threshold tuning was explored to balance false positives against missed no-show predictions in a realistic healthcare scheduling environment.
-
----
-
-## 📈 Results
-
-The model successfully learned scheduling patterns from more than **110,000** real healthcare appointments.
-
-Rather than optimizing solely for accuracy, evaluation focused on operationally meaningful metrics suitable for imbalanced healthcare datasets.
-
-The trained model was exported for inference through a FastAPI REST API and integrated with a lightweight HTML frontend for interactive prediction.
-
----
-
-## 📁 Repository Structure
-
-### Key Files
-
-* `dataset.py` — Data loading, preprocessing, encoding, and train/validation/test splitting
-* `model.py` — PyTorch neural network architecture
-* `train.py` — Training loop, loss tracking, and model persistence
-* `eval.py` — Model evaluation, metrics calculation, and confusion matrix generation
-* `eda.py` — Exploratory data analysis for class imbalance and target distribution
-
----
-
-## 🏗️ System Architecture
-
-```mermaid
-flowchart TD
-    A["Healthcare Appointment Dataset"] --> B["Data Preprocessing"]
-    B --> C["PyTorch Neural Network Training"]
-    C --> D["Trained PyTorch Model (.pt)"]
-
-    D --> E["FastAPI REST API"]
-    E --> F["HTML Frontend"]
-    F --> G["Patient No-Show Prediction"]
-
-    D --> H["Model Evaluation"]
-    H --> I["Precision, Recall, F1 Score"]
+```bash
+git clone https://github.com/loveLaceLogic/noshow-predictor-pytorch.git
+cd noshow-predictor-pytorch
+conda env create -f environment.yml
+conda activate noshow-predictor
+pip install -r requirements.txt
+python -m uvicorn api.main:app
 ```
-## 📸 Screenshots
 
-### Patient Prediction Interface
+Then open `web/index.html` in your browser. To retrain and evaluate:
 
-Interactive HTML application allowing users to enter patient information and receive a predicted appointment no-show risk.
+```bash
+python -m src.train
+python -m src.eval
+```
 
-<img width="500" alt="web-interface" src="https://github.com/user-attachments/assets/8209bb53-75fd-4b12-8874-2ef28c4e518f" />
+## Limitations
 
----
+- The model has only modest predictive power.
+- The same patient can appear in both training and test data, which may make results look better than they are.
+- The data comes from one city in 2016.
 
-### Prediction Output
+## Next steps
 
-Example prediction returned by the trained PyTorch model through the FastAPI backend.
-
-<img width="400" alt="prediction-result" src="https://github.com/user-attachments/assets/c4bf3013-43a6-4465-88f0-48f7ff3e5fc2" />
-
----
-
-### FastAPI API Documentation
-
-#### GET Endpoint
-
-Health check endpoint used to verify API availability.
-
-<img width="844" alt="fastapi-get-docs" src="https://github.com/user-attachments/assets/9ae64141-70a2-486e-8c3b-1d6148da0ea0" />
-
-#### POST Endpoint
-
-Prediction endpoint accepting patient information and returning a no-show prediction.
-
-<img width="837" alt="fastapi-post-docs" src="https://github.com/user-attachments/assets/ada091ea-d435-47c4-9e47-3fb36e1da31e" />
-
----
-
-### Running API Server
-
-FastAPI development server running locally with automatic reload enabled.
-
-<img width="573" alt="server-running" src="https://github.com/user-attachments/assets/77bdeb57-a7c5-482a-a437-6eae523c352f" />
-
----
-
-## 🔄 Continuous Integration (Jenkins)
-
-A Jenkins pipeline was configured during development to automate project builds and demonstrate familiarity with continuous integration workflows.
-
-<img width="717" height="762" alt="jenkins-success" src="https://github.com/user-attachments/assets/a4463d32-0ab6-46c4-8731-3d61c15f6732" />
-
----
-
-## ⚙️ Technologies Used
-
-* Python
-* PyTorch
-* FastAPI
-* HTML
-* CSS
-* JavaScript
-* Pandas
-* Scikit-learn
-* Matplotlib
-* Jenkins
-* Git
-* GitHub
-
----
-
-## 💡 What I Learned
-
-This project strengthened my experience with:
-
-* Building machine learning models using PyTorch
-* Developing REST APIs with FastAPI
-* Structuring machine learning applications
-* Evaluating imbalanced healthcare datasets
-* Using Git and GitHub for version control
-* Configuring Jenkins for continuous integration
-* Creating reproducible Conda environments
-
----
-
-## 🚀 Future Improvements
-
-* Deploy the API to cloud hosting
-* Replace the HTML frontend with React
-* Containerize the application using Docker
-* Experiment with XGBoost and LightGBM models
-* Add SHAP feature importance visualization
-* Expand automated testing within the Jenkins pipeline
+- Add the number of days between booking and appointment as a feature
+- Split the data by patient
+- Compare against logistic regression
+- Add automated tests

@@ -2,65 +2,45 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import numpy as np
 import torch
-import matplotlib.pyplot as plt
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
 
 from .dataset import load_and_prepare
 from .model import NoShowMLP
 
-
-def plot_confusion(cm: np.ndarray, out_path: Path) -> None:
-    plt.figure()
-    plt.imshow(cm)
-    plt.title("Confusion Matrix")
-    plt.xlabel("Predicted")
-    plt.ylabel("Actual")
-    for (i, j), v in np.ndenumerate(cm):
-        plt.text(j, i, str(v), ha="center", va="center")
-    plt.tight_layout()
-    plt.savefig(out_path)
-    plt.close()
+CUTOFFS = [0.2, 0.3, 0.5]
 
 
 def main() -> None:
     out_dir = Path("outputs")
-    ckpt_path = out_dir / "model.pt"
-    if not ckpt_path.exists():
-        raise FileNotFoundError("Run training first: python -m src.train")
-
-    ckpt = torch.load(ckpt_path, map_location="cpu")
+    ckpt = torch.load(out_dir / "model.pt", map_location="cpu")
     data = load_and_prepare("data/appointments.csv")
 
     model = NoShowMLP(ckpt["n_features"])
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
 
-    X_test = torch.tensor(data.X_test, dtype=torch.float32)
     with torch.no_grad():
-        logits = model(X_test).numpy()
-        probs = 1 / (1 + np.exp(-logits))
-        preds = (probs >= 0.5).astype(int)
+        probs = torch.sigmoid(model(torch.tensor(data.X_test))).numpy()
 
-    y_true = data.y_test.astype(int)
+    y_true = data.y_test
+    metrics = {"roc_auc": round(float(roc_auc_score(y_true, probs)), 3), "cutoffs": {}}
+    print("Test ROC AUC:", metrics["roc_auc"])
+    print("Cutoff | Precision | Recall | F1 | Flagged")
 
-    metrics = {
-        "accuracy": float(accuracy_score(y_true, preds)),
-        "precision": float(precision_score(y_true, preds, zero_division=0)),
-        "recall": float(recall_score(y_true, preds, zero_division=0)),
-        "f1": float(f1_score(y_true, preds, zero_division=0)),
-    }
-
-    cm = confusion_matrix(y_true, preds)
-    plot_confusion(cm, out_dir / "confusion_matrix.png")
+    for cutoff in CUTOFFS:
+        preds = probs >= cutoff
+        row = {
+            "precision": round(float(precision_score(y_true, preds, zero_division=0)), 3),
+            "recall": round(float(recall_score(y_true, preds, zero_division=0)), 3),
+            "f1": round(float(f1_score(y_true, preds, zero_division=0)), 3),
+            "flagged": round(float(preds.mean()), 3),
+        }
+        metrics["cutoffs"][str(cutoff)] = row
+        print(cutoff, "|", " | ".join(str(v) for v in row.values()))
 
     with open(out_dir / "eval_metrics.json", "w") as f:
         json.dump(metrics, f, indent=2)
-
-    print("Metrics:", metrics)
-    print("Saved:", out_dir / "confusion_matrix.png")
-    print("Saved:", out_dir / "eval_metrics.json")
 
 
 if __name__ == "__main__":
