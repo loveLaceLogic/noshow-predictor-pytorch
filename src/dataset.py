@@ -62,6 +62,17 @@ def to_binary_target(s: pd.Series) -> np.ndarray:
     return y
 
 
+def add_date_features(X: pd.DataFrame) -> pd.DataFrame:
+    """Turn date columns into day-of-week and hour. Used by training AND the API."""
+    X = X.copy()
+    for c in ["ScheduledDay", "AppointmentDay"]:
+        dt = pd.to_datetime(X[c])
+        X[f"{c}_dow"] = dt.dt.dayofweek
+        X[f"{c}_hour"] = dt.dt.hour
+        X = X.drop(columns=[c])
+    return X
+
+
 def load_and_prepare(
     csv_path: str = "data/appointments.csv",
     target_col: Optional[str] = None,
@@ -90,18 +101,7 @@ def load_and_prepare(
         if _normalize(c).replace(" ", "") in drop_names:
             X.drop(columns=[c], inplace=True)
 
-    # Convert datetimes to useful numeric features if present
-    for c in list(X.columns):
-        n = _normalize(c)
-        if "day" in n or "date" in n or "time" in n:
-            try:
-                dt = pd.to_datetime(X[c], errors="coerce")
-                if dt.notna().sum() > 0:
-                    X[f"{c}_dow"] = dt.dt.dayofweek
-                    X[f"{c}_hour"] = dt.dt.hour
-                    X.drop(columns=[c], inplace=True)
-            except Exception:
-                pass
+    X = add_date_features(X)
 
     X = X.replace([np.inf, -np.inf], np.nan)
 
